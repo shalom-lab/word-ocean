@@ -97,7 +97,9 @@ export default function App() {
           <Icon size={19}/>{label}{i === 2 && !!due.length && <sup>{due.length}</sup>}
         </button>
       })}</nav>
-      <button className="sync" onClick={() => setPage(3)} title={study.status}><Cloud size={17}/><span>{study.status}</span></button>
+      <button className="sync" onClick={() => setPage(3)} aria-label={study.status + '，查看同步设置'}>
+        <Cloud size={17}/><span>{study.status}</span>
+      </button>
     </div></header>
     {study.issue && <div className="alert" role="alert">{study.issue}<button onClick={study.retry}>重试</button></div>}
     {message && <div className="alert" role="alert">{message}<button onClick={() => setMessage('')}>关闭</button></div>}

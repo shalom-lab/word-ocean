@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { BookmarkPlus, Check, ChevronRight, Search, Shuffle, Star, Volume2, X } from 'lucide-react'
 import { formatWordMeaning } from '../utils/dataLoader'
 import { detectRoot, ROOT_DICTIONARY } from '../utils/wordRoots'
@@ -24,6 +24,14 @@ export function Ratings({study, card, review = false}: {study: Study; card: Card
   )}</div>
 }
 
+function RootTag({name, full = false}: {name: string | null; full?: boolean}) {
+  if (!name) return null
+  const {color, meaning} = ROOT_DICTIONARY[name]
+  return <span className="root-tag" style={{'--root':color} as CSSProperties}>
+    {full ? '词根 ' + name + ' · ' + meaning : name}
+  </span>
+}
+
 interface Props {
   study: Study; selected: Card; dict: WordData[]; index: Map<string, WordData>
   choose: (c: Card) => void; config: Config; generating: string
@@ -35,7 +43,7 @@ export default function WordAssociator({study, selected, dict, index, choose, co
   const [section, setSection] = useState('关联词')
   const [expanded, setExpanded] = useState(false)
   const [custom, setCustom] = useState('')
-  const [semantic, setSemantic] = useState<string[]>([])
+  const [semantic, setSemantic] = useState(new Map<string,number>())
   const [state, setState] = useState('加载中…')
   const [reload, setReload] = useState(0)
   const [filter, setFilter] = useState('全部')
@@ -65,10 +73,16 @@ export default function WordAssociator({study, selected, dict, index, choose, co
   }, [word, source])
   useEffect(() => {
     const ctrl = new AbortController()
-    setSemantic([]); setState('加载中…')
+    setSemantic(new Map()); setState('加载中…')
     getSimilarWordsForWord(id, ctrl.signal).then(words => {
       if (ctrl.signal.aborted) return
-      setSemantic([...new Set(words.map(w => normalize(w.word)).filter(w => w !== id && index.has(w)))].slice(0,10))
+      const scores = new Map<string,number>()
+      for (const entry of words) {
+        const other = normalize(entry.word)
+        if (other !== id && index.has(other)) scores.set(other,entry.similarity)
+        if (scores.size === 10) break
+      }
+      setSemantic(scores)
       setState('')
     }).catch(() => { if (!ctrl.signal.aborted) setState('重试语义关联') })
     return () => ctrl.abort()
@@ -83,7 +97,7 @@ export default function WordAssociator({study, selected, dict, index, choose, co
       if (close.length < 8 && other.length > 3 && Math.abs(other.length-id.length) <= 1 &&
         getEditDistance(id,other) <= 2) close.push(other)
     })
-    return { '语义': semantic, '拼写': close, '词根': same }
+    return { '语义': [...semantic.keys()], '拼写': close, '词根': same }
   }, [dict, id, root, roots, semantic])
   function pick(w: WordData) {
     setQuery('')
@@ -109,7 +123,7 @@ export default function WordAssociator({study, selected, dict, index, choose, co
       <div className="results" key={query}>
         <small>{query ? '搜索结果' : '词库'} · {results.length.toLocaleString()} 词</small>
         {results.slice(0,limit).map((w,i) => <button key={i} className="wordrow" aria-current={w.word === word}
-          onClick={() => pick(w)}><strong>{w.word}</strong><span>{formatWordMeaning(w)}</span></button>)}
+          onClick={() => pick(w)}><strong>{w.word}</strong><RootTag name={detectRoot(w.word)}/><span className="gloss">{formatWordMeaning(w)}</span></button>)}
         {results.length > limit && <button onClick={() => setLimit(limit+60)}>加载更多</button>}
       </div>
     </aside>
@@ -124,7 +138,7 @@ export default function WordAssociator({study, selected, dict, index, choose, co
         <div className="sounds">
           <button onClick={() => speak(word)}><Volume2 size={17}/>美音</button>
           <button onClick={() => speak(word,'en-GB')}><Volume2 size={17}/>英音</button>
-          {root && <small>词根 {root} · {ROOT_DICTIONARY[root].meaning}</small>}
+          <RootTag name={root} full/>
         </div>
         <div className="definition">
           {info?.translations.length ? info.translations.map((t,i) => <p key={i}><em>{t.type}</em>{t.translation}</p>) : selected.mean}
@@ -164,15 +178,20 @@ export default function WordAssociator({study, selected, dict, index, choose, co
       <section className={'relations ' + (section !== '关联词' ? 'desktop-only' : '')}>
         <h2>关联词 <small>{related.length}</small></h2>
         <div className="chips">{['全部', ...Object.keys(groups)].map(t =>
-          <button key={t} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}</div>
+          <button key={t} data-kind={t} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}</div>
         {state && (filter === '全部' || filter === '语义') && <button disabled={!state.includes('重试')} onClick={() => setReload(reload+1)}>{state}</button>}
         {Object.entries(groups).filter(([t]) => filter === '全部' || filter === t).map(([t, ids]) =>
-          <div key={t}>{!!ids.length && <h3>{t}关联 <small>{ids.length}</small></h3>}
+          <div key={t} data-kind={t}>{!!ids.length && <h3>{t}关联 <small>{ids.length}</small></h3>}
             {!ids.length && filter === t && !state && <small>当前词库暂无此类关联</small>}
             {ids.map(k => {
               const w = index.get(k)!
+              const score = t === '语义' ? semantic.get(k) : undefined
               return <button key={k} className="relation" onClick={() => pick(w)}>
-                <span><b>{w.word}</b>{formatWordMeaning(w)}</span><ChevronRight size={16}/></button>
+                <span className="relation-text">
+                  <span className="relation-title"><b>{w.word}</b><RootTag name={detectRoot(k)}/>
+                    {score !== undefined && <span className="score">相似度 {(score * 100).toFixed(1)}%</span>}
+                  </span>{formatWordMeaning(w)}
+                </span><ChevronRight size={16}/></button>
             })}
           </div>)}
         {!related.length && !state && filter === '全部' && <small>当前词库暂无关联</small>}

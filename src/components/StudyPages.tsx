@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, Star, Volume2 } from 'lucide-react'
+import { ChevronRight, Download, Star, Upload, Volume2 } from 'lucide-react'
 import { books, levels, normalize, pack, unpack, type Card, type Item } from '../learning'
 import { configKeys, type Config, type Study } from '../useStudy'
 import { validRepo } from '../github'
@@ -37,7 +37,7 @@ export function Review({study, due, explore}: Props & {due: Item[]}) {
   const reviewed = study.rows.filter(e => e.kind === 'review' && new Date(e.at).toDateString() === today)
   return <div className="sheet">
     <h2>今日复习</h2>
-    <p>待复习 {due.length} 词　今日已练 {reviewed.length} 次　已掌握 {study.list.filter(i => i.review?.value === '掌握').length} 词</p>
+    <div className="stats"><span>待复习 <b>{due.length}</b> 词</span><span>今日已练 <b>{reviewed.length}</b> 次</span><span>已掌握 <b>{study.list.filter(i => i.review?.value === '掌握').length}</b> 词</span></div>
     {current ? <section className="flash">
       <h1>{current.word}</h1><button onClick={() => speak(current.word)}><Volume2 size={20}/>朗读</button>
       {shown === current.word ? <>
@@ -91,8 +91,11 @@ export function Preferences({ study, config, setConfig, auto, setAuto }: Setting
   }
   return <div className="sheet settings">
     <h2>我的学习</h2>
-    <p>共积累 {study.list.length} 词　收藏 {study.list.filter(i => i.star).length} 词　练习 {study.rows.filter(e => e.kind === 'review').length} 次</p>
-    <label><input type="checkbox" checked={auto} onChange={e => {setAuto(e.target.checked);localStorage.setItem('ocean-speech',e.target.checked?'on':'off')}}/> 选词自动朗读美音</label>
+    <div className="stats"><span>共积累 <b>{study.list.length}</b> 词</span><span>收藏 <b>{study.list.filter(i => i.star).length}</b> 词</span><span>练习 <b>{study.rows.filter(e => e.kind === 'review').length}</b> 次</span></div>
+    <label className="toggle-row">
+      <Volume2 size={20} aria-hidden="true"/><span>选词自动朗读美音</span>
+      <input type="checkbox" role="switch" checked={auto} onChange={e => {setAuto(e.target.checked);localStorage.setItem('ocean-speech',e.target.checked?'on':'off')}}/>
+    </label>
     {message && <button role="status" className="notice" onClick={() => setMessage('')}>{message}　×</button>}
     <section>
       <h3>GitHub 同步 · {config.token ? '已保存' : '未设置'}</h3>
@@ -123,8 +126,8 @@ export function Preferences({ study, config, setConfig, auto, setAuto }: Setting
         a.href = URL.createObjectURL(new Blob([pack(study.rows)],{type:'application/json'}))
         a.download = 'word-ocean-' + Date.now() + '.json'; a.click()
         setTimeout(() => URL.revokeObjectURL(a.href), 5000)
-      }}>导出 JSON</button>
-      <label className="import">导入备份<input type="file" accept=".json" disabled={!study.ready} onChange={async e => {
+      }}><Download size={17}/>导出 JSON</button>
+      <label className="import"><Upload size={17}/>导入备份<input type="file" accept=".json" disabled={!study.ready} onChange={async e => {
         const file = e.target.files?.[0]
         e.target.value = ''
         if (!file) return

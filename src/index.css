@@ -12,12 +12,11 @@
 ::selection { background:#b9e7dc }
 * { min-width:0; overflow-wrap:anywhere }
 :focus-visible { outline:3px solid #319b92; outline-offset:2px }
-button, .import { display:inline-flex; align-items:center; justify-content:center; gap:6px; color:var(--sea); min-height:44px; transition:background .15s; cursor:pointer }
+button, .import { display:inline-flex; align-items:center; justify-content:center; gap:6px; color:var(--sea); min-height:44px; transition:background .15s,box-shadow .15s,transform .15s; cursor:pointer }
 button:disabled { opacity:.55; cursor:default }
 svg { display:inline-block; flex-shrink:0 }
 input:not([type=checkbox]),textarea,select,.search { width:100%; padding:10px 12px; background:white; border:1px solid #bed0d0; border-radius:10px; font-size:16px }
 input::placeholder,textarea::placeholder { color:#657680 }
-input[type=checkbox] { accent-color:var(--sea); width:18px; height:18px; vertical-align:middle }
 select { width:auto; padding:6px 8px; font-size:14px }
 small,.sync,.sheet>p,.settings section p { color:var(--muted); font-size:14px; font-weight:400; font-variant-numeric:tabular-nums }
 h1 { font:700 clamp(36px,4vw,56px)/1.15 Georgia,serif; letter-spacing:-.025em }
@@ -33,7 +32,9 @@ nav { margin-left:32px; gap:8px }
 nav button { color:var(--muted); padding:0 20px; font-weight:600; border-radius:10px; position:relative }
 nav button[aria-current],.chips button[aria-pressed=true],.results button[aria-current=true] { color:var(--sea); background:var(--aqua) }
 sup { background:var(--sea); color:white; font:12px/18px "Segoe UI",sans-serif; padding:0 5px; border-radius:16px; top:0 }
-.sync { margin-left:auto; max-width:28% }
+.sync { margin-left:auto; max-width:28%; padding:0 14px; gap:8px; border:1px solid var(--line); border-radius:24px; background:var(--mist) }
+.sounds button,.actions button:not(.primary),.flash button:not(.primary),.alert button,.results>button:not(.wordrow) { border-radius:10px; padding-inline:12px }
+.sounds button,.actions button:not(.primary) { background:var(--mist); border:1px solid var(--line) }
 .sync span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 main { flex:1; min-height:0; overflow:auto }
 .workspace,.reading { display:flex; height:100% }
@@ -48,7 +49,8 @@ aside { width:23%; display:flex; flex-direction:column; border-inline:1px solid 
 .results { overflow:auto; padding:0 12px 16px }
 .results small { display:block; padding:4px 12px 8px }
 .wordrow { width:100%; padding:10px 12px; display:block; text-align:left; color:var(--ink); border-radius:8px }
-.wordrow span { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:14px; color:var(--muted) }
+.wordrow .gloss { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-size:14px; color:var(--muted) }
+.wordrow .root-tag { margin-left:8px }
 .reading { flex:1 }
 article,.relations { overflow:auto; padding:clamp(24px,3vw,48px) }
 article { width:57% }
@@ -58,7 +60,8 @@ article { width:57% }
 .star[aria-pressed=true] { color:var(--gold); background:#fff3d9 }
 .sounds,.actions,.chips { flex-wrap:wrap; gap:8px 16px; font-size:14px }
 .sounds { margin-top:8px }
-.sounds small { color:var(--sea); background:var(--aqua); padding:2px 8px; border-radius:6px }
+.root-tag { display:inline-flex; align-items:center; gap:6px; border-radius:6px; padding:2px 8px; color:var(--ink); font:500 13px/1.6 "Segoe UI","Microsoft YaHei",sans-serif; background:color-mix(in srgb,var(--root) 13%,white) }
+.root-tag::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--root); flex:none }
 .definition { margin:20px 0 24px; font-size:19px; line-height:1.75 }
 .definition em { color:var(--sea); font:italic 17px Georgia,serif; margin-right:12px }
 .ratings { display:grid; grid-template-columns:repeat(4,1fr); gap:8px }
@@ -67,7 +70,7 @@ article { width:57% }
 .primary { padding:8px 16px; font-weight:600; flex:none }
 .actions { margin-top:12px }
 .tabs { margin:20px 0; gap:4px; border-bottom:1px solid var(--line) }
-.tabs button { padding:0 4px; font-size:15px; border-bottom:3px solid transparent; color:var(--muted) }
+.tabs button { flex:1; padding:0 4px; font-size:15px; border-radius:8px 8px 0 0; border-bottom:3px solid transparent; color:var(--muted); white-space:nowrap }
 .tabs button[aria-pressed=true] { color:var(--sea); font-weight:700; border-color:var(--sea) }
 .chips { gap:8px; margin:16px 0 }
 .chips button { padding:4px 12px; min-height:38px; font-size:14px }
@@ -76,18 +79,45 @@ article { width:57% }
 .relation b,.relation small { display:block }
 .relation small { margin-top:4px; color:var(--sea) }
 .relation svg,.phrases svg { color:var(--sea) }
+.relation,.phrases button { border-radius:8px; padding-inline:12px }
+.relations [data-kind="词根"] { --tint:#eff6ff; --accent:#3b82f6; --deep:#1d4ed8; --highlight:#dbeafe }
+.relations [data-kind="语义"] { --tint:#fefce8; --accent:#eab308; --deep:#854d0e; --highlight:#fef3b5 }
+.relations [data-kind="拼写"] { --tint:#f0fdf4; --accent:#22c55e; --deep:#166534; --highlight:#dcfce7 }
+.relations .chips { flex-wrap:nowrap }
+.relations .chips button { flex:1; padding-inline:4px }
+.relations [data-kind]:not([data-kind="全部"]) { color:var(--deep) }
+.relations button[data-kind]:not([data-kind="全部"]) { background:var(--tint); border-color:var(--highlight) }
+.relations button[data-kind]:not([data-kind="全部"])[aria-pressed=true] { background:var(--highlight); box-shadow:inset 0 0 0 1px var(--deep); font-weight:650 }
+.relations h3 { display:flex; align-items:center; gap:8px }
+.relations h3::before,.relations button[data-kind]:not([data-kind="全部"])::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--accent) }
+.relations .relation { background:var(--tint); border:1px solid var(--highlight); border-left:4px solid var(--accent); margin-bottom:8px; gap:8px; color:#3e5461 }
+.relations .relation svg,.score { color:var(--deep) }
+.relation-text { flex:1 }
+.relation-title { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; margin-bottom:4px }
+.score { margin-left:auto; font-size:12px; font-variant-numeric:tabular-nums; white-space:nowrap }
 .sheet { max-width:760px; margin:32px auto; padding:32px; border:1px solid var(--line); border-radius:16px }
 .sheet h2 { margin-bottom:16px }
 .sheet section,.ai section { border-top:1px solid var(--line); margin-top:24px; padding-top:8px }
-.settings label { display:block; margin-top:16px; font-weight:600; font-size:14px }
-.settings input { margin-top:4px; font-weight:400 }
-.settings .actions { justify-content:flex-start }
+.stats { display:flex; flex-wrap:wrap; gap:8px 20px; font-size:14px; color:var(--muted); font-variant-numeric:tabular-nums }
+.stats b { color:var(--ink) }
+.settings label { display:flex; flex-direction:column; gap:6px; margin-top:16px; font-weight:600; font-size:14px }
+.settings input { font-weight:400 }
+.settings .toggle-row { flex-direction:row; align-items:center; min-height:56px; padding:8px 16px; gap:12px; background:var(--mist); border:1px solid var(--line); border-radius:12px; cursor:pointer }
+.toggle-row svg { color:var(--sea) }
+.toggle-row input[role=switch] { appearance:none; margin:0 0 0 auto; flex:none; width:44px; height:24px; border-radius:16px; background:var(--muted); cursor:pointer; padding:3px }
+.toggle-row input[role=switch]::before { content:""; display:block; width:18px; height:18px; border-radius:50%; background:white; transition:transform .15s }
+.toggle-row input[role=switch]:checked { background:var(--sea) }
+.toggle-row input[role=switch]:checked::before { transform:translateX(20px) }
+.settings .actions { justify-content:flex-start; gap:8px; margin:16px 0 }
+.settings .actions > * { flex-direction:row; font-size:14px; font-weight:600; padding-inline:14px }
+.settings .actions > :not(.primary) { background:var(--mist); border:1px solid var(--line); border-radius:10px }
 .settings .warning,.alert { color:#8a4303; background:#fff4df; padding:8px 12px; border-radius:8px; margin-top:8px }
 .alert { text-align:center; margin:0; padding:0 8px; font-size:14px }
 .alert button { margin-left:12px }
 .settings a { color:var(--sea); text-decoration:underline; text-underline-offset:4px; font-size:14px }
-.settings .import { margin:0; padding:8px; position:relative }
-.import input { opacity:0; position:absolute; inset:0; cursor:pointer }
+.settings .import { margin:0; position:relative }
+.import:focus-within { outline:3px solid #319b92; outline-offset:2px }
+.import input { opacity:0; position:absolute; inset:0; height:100%; cursor:pointer }
 .notice { position:sticky; top:8px; padding:8px 12px; background:var(--aqua); border-radius:8px; z-index:1 }
 .ai p,.flash p { white-space:pre-wrap; line-height:1.85; margin:12px 0 }
 .flash,.empty { text-align:center; padding:48px 0; color:var(--muted) }
@@ -95,8 +125,18 @@ article { width:57% }
 .flash .ratings { margin:24px 0 12px }
 .flash .primary,.empty button { display:block; margin:24px auto }
 @media (hover:hover) {
-  button:not(:disabled):hover { background:#e9f5f3; color:var(--sea) }
-  button.primary:hover { background:#075f5b; color:white }
+  :where(button:not(:disabled):hover) { background:#e9f5f3; color:var(--sea) }
+  :is(.sync,.icon,.primary,.ratings button,.chips button,.actions button,.sounds button,.relation,.settings .import):not(:disabled):hover {
+    transform:translateY(-1px); box-shadow:0 3px 8px #12364a14
+  }
+  .settings .toggle-row:hover,.settings .actions > :not(.primary):hover { background:var(--aqua); border-color:#90c9c2 }
+  button.primary:hover,.ratings button[aria-pressed=true]:hover { background:#075f5b; color:white }
+  .sync:hover,.sounds button:hover,.actions button:not(.primary):hover,.icon:hover { background:var(--aqua); border-color:#90c9c2 }
+  .relations .relation:hover,.relations button[data-kind]:not([data-kind="全部"]):hover { background:var(--highlight); border-color:var(--accent) }
+}
+@media (prefers-reduced-motion:reduce) {
+  button,.settings .import,.toggle-row input[role=switch]::before { transition:none }
+  button:hover,.settings .import:hover { transform:none !important }
 }
 @media (max-width:1023px) {
   .bar { height:60px; padding:0 16px; gap:12px }
@@ -105,7 +145,7 @@ article { width:57% }
   nav button { flex:1; flex-direction:column; gap:2px; font-size:12px; padding:4px; min-height:56px }
   nav button[aria-current] { background:white }
   sup { position:absolute; top:0; left:55% }
-  .sync { max-width:36%; font-size:12px }
+  .sync { max-width:36%; font-size:12px; padding-inline:10px; gap:6px }
   .workspace { flex-direction:column; position:relative }
   aside { width:100%; border:0; flex:none }
   .results,.desktop-only { display:none }
@@ -121,6 +161,8 @@ article { width:57% }
   article,.relations,.sheet { padding:20px 16px }
   .tabs { margin:12px 0 0 }
   .tabs button { font-size:14px }
+  .sounds { gap:8px }
+  .sounds button { padding-inline:8px }
   .tabs + :not(.phrases) { margin-top:16px }
   .definition { font-size:17px; margin:12px 0 20px }
   .chips button { padding:4px 10px }

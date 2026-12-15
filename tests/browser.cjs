@@ -29,6 +29,13 @@ async function test() {
     await page.locator('.wordrow').first().click()
     assert.equal(await page.locator('h1').innerText(), 'economic')
     await page.locator('.relation').first().waitFor()
+    assert.match(await page.locator('.score').first().innerText(), /相似度 \d+\.\d%/)
+    const colors = await page.locator('.chips button[data-kind]').evaluateAll(buttons =>
+      buttons.map(button => getComputedStyle(button).backgroundColor))
+    assert.equal(new Set(colors).size, 4)
+    await page.locator('.sync').hover()
+    assert.ok(await page.locator('.sync').evaluate(el =>
+      !el.title && parseFloat(getComputedStyle(el).paddingLeft) >= 8 && el.scrollWidth <= el.clientWidth))
     await checkWidth()
     if (process.env.SHOTS) await page.screenshot({path:'dist/mobile.png'})
     await click('收藏')
@@ -58,6 +65,17 @@ async function test() {
     await checkWidth()
     if (process.env.SHOTS) await page.screenshot({path:'dist/desktop.png'})
     await tab('我的')
+    const verifyToggle = async () => {
+      const centers = await page.locator('.toggle-row > *').evaluateAll(elements => elements.map(el => {
+        const box = el.getBoundingClientRect()
+        return box.top + box.height / 2
+      }))
+      assert.ok(Math.max(...centers) - Math.min(...centers) <= 1)
+    }
+    await verifyToggle()
+    await page.locator('.toggle-row span').click()
+    assert.equal(await page.getByRole('switch').isChecked(),false)
+    if (process.env.SHOTS) await page.screenshot({path:'dist/settings.png'})
     await page.getByPlaceholder('https://…/v1').fill('https://example.invalid/v1')
     await page.getByPlaceholder('模型名称').fill('mock')
     await page.locator('input[type=password]').last().fill('fake-ai')
@@ -76,6 +94,10 @@ async function test() {
     await checkWidth()
     await tab('我的')
     await checkWidth()
+    await verifyToggle()
+    assert.equal(await page.getByRole('switch').isChecked(),false)
+    await page.getByRole('switch').click()
+    if (process.env.SHOTS) await page.screenshot({path:'dist/settings-small.png'})
     let commits = 0
     let release, uploaded
     const blocked = new Promise(resolve => { release = resolve })
