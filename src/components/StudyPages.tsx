@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ChevronRight, Download, Star, Upload, Volume2 } from 'lucide-react'
 import { books, levels, normalize, pack, unpack, type Card, type Item } from '../learning'
-import { configKeys, type Config, type Study } from '../useStudy'
+import { configKeys, loadConfig, type Config, type Study } from '../useStudy'
+import { remember } from '../utils/preferences'
 import { validRepo } from '../github'
 import { Ratings, speak } from './WordAssociator'
 
@@ -32,7 +33,9 @@ export function Library({study, choose, explore}: Props & {choose: (card: Card) 
 
 export function Review({study, due, explore}: Props & {due: Item[]}) {
   const [shown, setShown] = useState('')
-  const current = due.slice().sort((a,b) => (a.review?.due ?? a.at) - (b.review?.due ?? b.at))[0]
+  const current = due.reduce<Item | undefined>((first,item) =>
+    !first || (item.review?.due ?? item.at) < (first.review?.due ?? first.at) ? item : first, undefined)
+  const question = current && JSON.stringify([current.word,current.review?.uid])
   const today = new Date().toDateString()
   const reviewed = study.rows.filter(e => e.kind === 'review' && new Date(e.at).toDateString() === today)
   return <div className="sheet">
@@ -40,20 +43,21 @@ export function Review({study, due, explore}: Props & {due: Item[]}) {
     <div className="stats"><span>待复习 <b>{due.length}</b> 词</span><span>今日已练 <b>{reviewed.length}</b> 次</span><span>已掌握 <b>{study.list.filter(i => i.review?.value === '掌握').length}</b> 词</span></div>
     {current ? <section className="flash">
       <h1>{current.word}</h1><button onClick={() => speak(current.word)}><Volume2 size={20}/>朗读</button>
-      {shown === current.word ? <>
+      {shown === question ? <>
         <p>{current.mean}</p>{current.note && <p>{current.note}</p>}
         <Ratings study={study} card={current} review/>
         <small>陌生 10 分钟后，模糊 1 天后，认识 3 天后，掌握 7 至 30 天后再复习。</small>
-      </> : <button className="primary" onClick={() => setShown(current.word)}>显示释义</button>}
+      </> : <button className="primary" onClick={() => setShown(question!)}>显示释义</button>}
     </section> : <div className="empty">暂时没有待复习的单词。<button className="primary" onClick={explore}>继续探索</button></div>}
   </div>
 }
 
 interface SettingsProps {
+  children: React.ReactNode
   study: Study; config: Config; setConfig: (config: Config) => void
   auto: boolean; setAuto: (on: boolean) => void
 }
-export function Preferences({ study, config, setConfig, auto, setAuto }: SettingsProps) {
+export function Preferences({ study, config, setConfig, auto, setAuto, children }: SettingsProps) {
   const [repo, setRepo] = useState(config.repo || 'shalom-lab/word-ocean')
   const [token, setToken] = useState('')
   const [aiKey, setKey] = useState('')
@@ -62,14 +66,19 @@ export function Preferences({ study, config, setConfig, auto, setAuto }: Setting
   const [message, setMessage] = useState('')
   function update(patch: Partial<Config>) {
     try {
+      // Never leave an old credential paired with a newly saved destination.
+      const secret = 'token' in patch ? 'token' : 'aiKey'
+      localStorage.removeItem(configKeys[secret])
       for (const k of Object.keys(patch) as (keyof Config)[]) {
+        if (k === secret) continue
         const v = patch[k]
         if (v) localStorage.setItem(configKeys[k], v)
         else localStorage.removeItem(configKeys[k])
       }
-      setConfig({...config,...patch})
+      if (patch[secret]) localStorage.setItem(configKeys[secret], patch[secret])
+      setConfig(loadConfig())
       setMessage('已更新本机设置')
-    } catch { setMessage('设置保存失败，请检查浏览器存储权限') }
+    } catch { setConfig(loadConfig()); setMessage('设置保存失败，请检查浏览器存储权限') }
   }
   function connect() {
     if (!validRepo(repo.trim()) || !(token.trim() || config.token)) return setMessage('请填写 owner/name 和 Token')
@@ -94,12 +103,13 @@ export function Preferences({ study, config, setConfig, auto, setAuto }: Setting
     <div className="stats"><span>共积累 <b>{study.list.length}</b> 词</span><span>收藏 <b>{study.list.filter(i => i.star).length}</b> 词</span><span>练习 <b>{study.rows.filter(e => e.kind === 'review').length}</b> 次</span></div>
     <label className="toggle-row">
       <Volume2 size={20} aria-hidden="true"/><span>选词自动朗读美音</span>
-      <input type="checkbox" role="switch" checked={auto} onChange={e => {setAuto(e.target.checked);localStorage.setItem('ocean-speech',e.target.checked?'on':'off')}}/>
+      <input type="checkbox" role="switch" checked={auto} onChange={e => {setAuto(e.target.checked);remember('ocean-speech',e.target.checked?'on':'off')}}/>
     </label>
-    {message && <button role="status" className="notice" onClick={() => setMessage('')}>{message}　×</button>}
+    {children}
+    {message && <button className="notice" onClick={() => setMessage('')}><span role="status">{message}</span> ×</button>}
     <section>
       <h3>GitHub 同步 · {config.token ? '已保存' : '未设置'}</h3>
-      <p>当前状态　{study.status}</p>
+      <p>当前状态 {study.status}</p>
       <p>使用仅授权目标仓库、具有 Contents 读写权限的细粒度 Token。密钥保存在此浏览器，同源页面可读取，请仅在可信设备和站点设置。</p>
       <p className="warning">默认仓库公开。笔记、AI 内容和复习记录将公开保留在 word-ocean-data 分支的提交历史中。</p>
       <label>仓库<input value={repo} onChange={e => setRepo(e.target.value)} placeholder="owner/name"/></label>

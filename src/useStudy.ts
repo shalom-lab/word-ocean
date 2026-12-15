@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { combine, key, library, newer, normalize, type Item, type Card, type Change, type Entry } from './learning'
 import { readAll, save } from './storage'
+import { preference } from './utils/preferences'
 import type { Repo } from './github'
 
 export const configKeys = {
@@ -8,7 +9,7 @@ export const configKeys = {
   url: 'openai-ocean-url', model: 'openai-ocean-model'
 }
 export function loadConfig() {
-  const get = (key: keyof typeof configKeys) => localStorage.getItem(configKeys[key]) ?? ''
+  const get = (key: keyof typeof configKeys) => preference(configKeys[key]) ?? ''
   return { repo: get('repo'), token: get('token'), aiKey: get('aiKey'), url: get('url'), model: get('model') }
 }
 export type Config = ReturnType<typeof loadConfig>
@@ -21,7 +22,6 @@ export function useStudy({repo, token}: Repo) {
   const queue = useRef((immediate = false) => { void immediate })
   const channel = useRef<BroadcastChannel>()
   const pending = useRef(new Map<string, Entry>())
-  const clock = useRef(new Map<string, number>())
   const apply = useCallback((batch: Entry[]) => {
     // Rebuild just the changed words. Typing in a note never sorts all historical reviews.
     const touched = new Set<string>()
@@ -32,7 +32,6 @@ export function useStudy({repo, token}: Repo) {
       const fields = records.current.get(word)!
       if (!newer(row, fields.get(id))) continue
       fields.set(id, row)
-      clock.current.set(id, row.at)
       touched.add(word)
     }
     if (!touched.size) return
@@ -43,14 +42,17 @@ export function useStudy({repo, token}: Repo) {
       return next
     })
   }, [])
+  const restore = useCallback(() => {
+    readAll().then(batch => { apply(batch); setReady(true); setIssue('') })
+      .catch(() => setIssue('无法读取学习记录，请允许网站存储后重试'))
+  }, [apply])
   useEffect(() => {
     const bus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('word-ocean-study') : undefined
     channel.current = bus
     if (bus) bus.onmessage = event => apply(event.data)
-    readAll().then(batch => { apply(batch); setReady(true) })
-      .catch(() => setIssue('本机存储不可用，请允许网站存储后刷新'))
+    restore()
     return () => bus?.close()
-  }, [apply])
+  }, [apply, restore])
 
   useEffect(() => {
     if (!ready || !repo || !token) { setStatus('仅本机'); return }
@@ -131,12 +133,13 @@ export function useStudy({repo, token}: Repo) {
   }, [apply])
   const change = useCallback(({ word, mean, source }: Card, patch: Change) => {
     const entry: Entry = { word, mean, source, ...patch, at: Date.now(), uid: crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-') }
-    entry.at = Math.max(entry.at, (clock.current.get(key(entry)) ?? 0) + 1)
+    const last = records.current.get(normalize(word))?.get(key(entry))
+    if (last) entry.at = Math.max(entry.at, last.at + 1)
     return persist([entry])
   }, [persist])
   const list = useMemo(() => [...items.values()].filter(i =>
     i.star || i.note || i.groups.length || i.ai.length || i.review), [items])
   return { ready, issue, status, change, get rows() { return [...records.current.values()].flatMap(fields => [...fields.values()]) }, list, persist, get: (word: string) => items.get(normalize(word)),
-    retry: () => pending.current.size ? persist([...pending.current.values()]) : queue.current(true) }
+    retry: () => !ready ? restore() : pending.current.size ? persist([...pending.current.values()]) : queue.current(true) }
 }
 export type Study = ReturnType<typeof useStudy>

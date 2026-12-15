@@ -6,8 +6,13 @@ function open() {
     const request = indexedDB.open('word-ocean-study', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('entries')
     request.onerror = () => reject(request.error)
-    request.onsuccess = () => resolve(request.result)
-  })
+    request.onsuccess = () => {
+      const connection = request.result
+      connection.onclose = () => { db = undefined }
+      connection.onversionchange = () => { connection.close(); db = undefined }
+      resolve(connection)
+    }
+  }).catch(error => { db = undefined; throw error })
 }
 
 export async function readAll(): Promise<Entry[]> {
