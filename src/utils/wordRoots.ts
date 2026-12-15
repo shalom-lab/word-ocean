@@ -59,8 +59,8 @@ export const ROOT_DICTIONARY: Record<string, { meaning: string; color: string }>
   'spic': { meaning: '看', color: '#3b82f6' },
 };
 
+const roots = Object.keys(ROOT_DICTIONARY).sort((a, b) => b.length - a.length);
 export function detectRoot(word: string): string | null {
-  const roots = Object.keys(ROOT_DICTIONARY).sort((a, b) => b.length - a.length);
   
   for (const root of roots) {
     if (word.toLowerCase().includes(root.toLowerCase())) {
@@ -77,4 +77,3 @@ export function detectRoot(word: string): string | null {
   
   return null;
 }
-

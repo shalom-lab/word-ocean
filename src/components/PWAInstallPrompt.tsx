@@ -45,7 +45,7 @@ export default function PWAInstallPrompt() {
         // 延迟显示，给用户一些时间浏览
         const timer = setTimeout(() => {
           setShowPrompt(true);
-        }, 3000);
+        }, 30000);
         return () => clearTimeout(timer);
       }
       return;
@@ -62,7 +62,7 @@ export default function PWAInstallPrompt() {
         // 延迟显示，给用户一些时间浏览
         setTimeout(() => {
           setShowPrompt(true);
-        }, 3000);
+        }, 30000);
       }
     };
 
@@ -125,21 +125,21 @@ export default function PWAInstallPrompt() {
           <h3 className="font-semibold text-slate-900 mb-4 text-lg">添加到主屏幕</h3>
           <div className="space-y-4 text-sm text-slate-700 mb-6">
             <div className="flex items-start gap-3">
-              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center font-semibold">1</span>
+              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-teal-100 text-teal-600 flex items-center justify-center font-semibold">1</span>
               <p>点击 Safari 浏览器底部的<Share className="inline-block mx-1" size={16} />分享按钮</p>
             </div>
             <div className="flex items-start gap-3">
-              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center font-semibold">2</span>
+              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-teal-100 text-teal-600 flex items-center justify-center font-semibold">2</span>
               <p>在菜单中选择"添加到主屏幕"</p>
             </div>
             <div className="flex items-start gap-3">
-              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center font-semibold">3</span>
+              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-teal-100 text-teal-600 flex items-center justify-center font-semibold">3</span>
               <p>点击"添加"完成安装</p>
             </div>
           </div>
           <button
             onClick={handleDismiss}
-            className="w-full px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors font-medium"
+            className="w-full px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors font-medium"
           >
             知道了
           </button>
@@ -159,7 +159,7 @@ export default function PWAInstallPrompt() {
   }
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-4 md:w-96 z-50 animate-in slide-in-from-bottom-5">
+    <div className="fixed bottom-24 left-4 right-4 md:left-auto md:right-4 md:w-96 z-50 animate-in slide-in-from-bottom-5">
       <div className="bg-white rounded-lg shadow-lg border border-slate-200 p-4 flex items-start gap-3">
         <div className="flex-1">
           <h3 className="font-semibold text-slate-900 mb-1">安装词海应用</h3>
@@ -169,7 +169,7 @@ export default function PWAInstallPrompt() {
           <div className="flex gap-2">
             <button
               onClick={handleInstallClick}
-              className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors flex items-center gap-2 text-sm font-medium"
+              className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition-colors flex items-center gap-2 text-sm font-medium"
             >
               <Download size={16} />
               安装

@@ -1,3 +1,4 @@
+import { dictionaryResponse } from './cacheManager'
 import type { WordData } from '../types';
 
 // 获取 Vite 的 base URL（处理子路径部署）
@@ -23,7 +24,7 @@ export async function loadDictionary(name: string): Promise<WordData[]> {
   const filePath = `${BASE_URL}${fileName}`.replace(/\/+/g, '/');
   
   try {
-    const response = await fetch(filePath);
+    const response = await dictionaryResponse(filePath);
     if (!response.ok) {
       throw new Error(`加载字典失败: ${response.statusText}`);
     }
@@ -41,4 +42,3 @@ export function formatWordMeaning(word: WordData): string {
   }
   return '未知';
 }
-
