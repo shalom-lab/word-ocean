@@ -7,6 +7,7 @@ import { getSimilarWordsForWord } from '../utils/similarityLoader'
 import { grade, levels, normalize, type Card } from '../learning'
 import type { WordData } from '../types'
 import type { Config, Study } from '../useStudy'
+import { Modal } from './Feedback'
 
 export function speak(text: string, lang = 'en-US') {
   if (!window.speechSynthesis) return
@@ -40,9 +41,15 @@ interface Props {
 
 export default function WordAssociator({study, selected, dict, index, choose, config, generating, generate}: Props) {
   const [query, setQuery] = useState('')
-  const [section, setSection] = useState('关联词')
-  const [expanded, setExpanded] = useState(false)
-  const [custom, setCustom] = useState('')
+  const [section, setSection] = useState('')
+  const [showBooks, setShowBooks] = useState(false)
+  const [compact, setCompact] = useState(() => matchMedia('(max-width: 1023px)').matches)
+  useEffect(() => {
+    const media = matchMedia('(max-width: 1023px)')
+    const resize = () => setCompact(media.matches)
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
   const [semantic, setSemantic] = useState(new Map<string,number>())
   const [state, setState] = useState('加载中…')
   const [reload, setReload] = useState(0)
@@ -54,9 +61,9 @@ export default function WordAssociator({study, selected, dict, index, choose, co
   const phrases = info?.phrases ?? []
   const root = detectRoot(id)
   const item = study.get(word)
-  const names = [...new Set(study.list.flatMap(i => i.groups))]
   const canAI = !!(config.aiKey && config.url && config.model)
-  const tabs = ['关联词', '短语', '笔记', '单词本', ...(canAI || item?.ai.length ? ['AI'] : [])]
+  const tabs = [...(compact ? ['关联词'] : []), '短语', '笔记', ...(canAI || item?.ai.length ? ['AI'] : [])]
+  const active = tabs.includes(section) ? section : tabs[0]
   const results = useMemo(() => {
     const q = normalize(query)
     if (!q) return dict
@@ -68,7 +75,7 @@ export default function WordAssociator({study, selected, dict, index, choose, co
   useEffect(() => {
     pane.current?.scrollTo(0,0)
     pane.current?.querySelectorAll('article,.relations').forEach(el => el.scrollTo(0,0))
-    setSection('关联词'); setCustom(''); setExpanded(false); setFilter('全部')
+    setSection(''); setShowBooks(false); setFilter('全部')
     setQuery(''); setLimit(60)
   }, [word, source])
   useEffect(() => {
@@ -104,11 +111,6 @@ export default function WordAssociator({study, selected, dict, index, choose, co
     choose({ word:w.word, mean:formatWordMeaning(w), source })
   }
   const related = [...new Set(Object.values(groups).flat())]
-  const collection = (name: string) => {
-    const included = item?.groups.includes(name) ?? false
-    return <button key={name} aria-pressed={included} onClick={() =>
-      study.change(selected, {kind:'book',name,value:!included})}>{included && <Check size={16}/>}{name}</button>
-  }
   return <div className="workspace">
     <aside className={query ? 'searching' : ''}>
       <div className="searchbar">
@@ -145,28 +147,21 @@ export default function WordAssociator({study, selected, dict, index, choose, co
         </div>
         <Ratings study={study} card={selected}/>
         <div className="actions">
-          <button onClick={() => setSection('单词本')}><BookmarkPlus size={17}/>{item?.groups.length ? item.groups.join('、') : '加入单词本'}</button>
+          <button aria-haspopup="dialog" disabled={!study.ready} onClick={() => setShowBooks(true)}>
+            <BookmarkPlus size={17}/>{item?.groups.length ? '单词本 · ' + item.groups.length : '加入单词本'}
+          </button>
           {item?.review && <small>下次复习 {new Date(item.review.due).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</small>}
         </div>
-        <div className="tabs">{tabs.map(t => <button key={t} aria-pressed={section === t} onClick={() => setSection(t)}>{t}</button>)}</div>
-        {(section === '短语' || section === '关联词') && <div className="phrases">
-          <h3>常用短语 <small>{phrases.length}</small></h3>
+        {showBooks && <BookPicker study={study} card={selected} close={() => setShowBooks(false)}/>}
+        <div className="tabs">{tabs.map(t => <button key={t} aria-pressed={active === t} onClick={() => setSection(t)}>{t}</button>)}</div>
+        {active === '短语' && <div className="phrases">
           {!phrases.length && <small>本词库暂无短语</small>}
-          {phrases.slice(0,section === '短语' || expanded ? undefined : 3).map((p,i) =>
+          {phrases.map((p,i) =>
             <button key={i} onClick={() => speak(p.phrase)}><span><b>{p.phrase}</b><br/>{p.translation}</span><Volume2 size={16}/></button>)}
-          {section !== '短语' && phrases.length > 3 && <button onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '展开全部短语'}</button>}
         </div>}
-        {section === '笔记' && <textarea disabled={!study.ready} placeholder="写下例句或容易混淆的用法，自动保存" rows={6}
+        {active === '笔记' && <textarea disabled={!study.ready} placeholder="写下例句或容易混淆的用法，自动保存" rows={6}
           value={item?.note ?? ''} onChange={e => study.change(selected,{kind:'note', value:e.target.value})}/>}
-        {section === '单词本' && <fieldset disabled={!study.ready}>
-          <form onSubmit={e => {
-            e.preventDefault()
-            if (custom.trim()) { study.change(selected,{kind:'book',name:custom.trim(),value:true}); setCustom('') }
-          }}><input placeholder="新单词本名称" maxLength={40} value={custom} onChange={e => setCustom(e.target.value)}/>
-            <button className="primary" disabled={!custom.trim()}>新建并加入</button></form>
-          <div className="chips">{names.map(collection)}</div>
-        </fieldset>}
-        {section === 'AI' && <div className="ai">
+        {active === 'AI' && <div className="ai">
           {canAI && <><small>仅在点击后发送当前词、释义和关联词。每次结果都会保存。</small>
             <div className="chips">{['联想助记','易混词辨析','双语例句','语境填空与答案'].map(mode =>
               <button disabled={!!generating || !study.ready} key={mode}
@@ -175,8 +170,8 @@ export default function WordAssociator({study, selected, dict, index, choose, co
           {item?.ai.map(e => <section key={e.uid}><small>{new Date(e.at).toLocaleString()}</small><p>{e.value}</p></section>)}
         </div>}
       </article>
-      <section className={'relations ' + (section !== '关联词' ? 'desktop-only' : '')}>
-        <h2>关联词 <small>{related.length}</small></h2>
+      {(!compact || active === '关联词') && <section className="relations" aria-label="关联词">
+        {!compact && <h2>关联词 <small>{related.length}</small></h2>}
         <div className="chips">{['全部', ...Object.keys(groups)].map(t =>
           <button key={t} data-kind={t} aria-pressed={filter === t} onClick={() => setFilter(t)}>{t}</button>)}</div>
         {state && (filter === '全部' || filter === '语义') && <button disabled={!state.includes('重试')} onClick={() => setReload(reload+1)}>{state}</button>}
@@ -195,7 +190,36 @@ export default function WordAssociator({study, selected, dict, index, choose, co
             })}
           </div>)}
         {!related.length && !state && filter === '全部' && <small>当前词库暂无关联</small>}
-      </section>
+      </section>}
     </div>
   </div>
+}
+
+function BookPicker({study, card, close}: {study: Study; card: Card; close: () => void}) {
+  const [custom, setCustom] = useState('')
+  // Keep empty books selectable until the picker closes, so the last removal can be undone.
+  const [known, setKnown] = useState(() => study.list.flatMap(i => i.groups))
+  const groups = study.get(card.word)?.groups ?? []
+  const names = new Set([...known, ...study.list.flatMap(i => i.groups)])
+  const name = custom.trim()
+  return <Modal title={'选择单词本 · ' + card.word} close={close}>
+    <form onSubmit={event => {
+      event.preventDefault()
+      if (!name || groups.includes(name)) return
+      study.change(card,{kind:'book',name,value:true})
+      setKnown([...names, name])
+      setCustom('')
+    }}>
+      <input placeholder="新单词本名称" aria-label="新单词本名称" maxLength={40} value={custom} onChange={e => setCustom(e.target.value)}/>
+      <button className="primary" disabled={!name || groups.includes(name)}>{names.has(name) ? '加入' : '新建并加入'}</button>
+    </form>
+    <div className="book-list">{[...names].map(book => {
+      const included = groups.includes(book)
+      return <button key={book} aria-pressed={included} onClick={() =>
+        study.change(card,{kind:'book',name:book,value:!included})}>
+        {book}{included && <Check size={18}/>}
+      </button>
+    })}</div>
+    <div className="modal-actions"><button className="primary" onClick={close}>完成</button></div>
+  </Modal>
 }

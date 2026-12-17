@@ -13,7 +13,7 @@ export function loadConfig() {
   return { repo: get('repo'), token: get('token'), aiKey: get('aiKey'), url: get('url'), model: get('model') }
 }
 export type Config = ReturnType<typeof loadConfig>
-export function useStudy({repo, token}: Repo) {
+export function useStudy({repo, token}: Repo, notify: (message: string) => void) {
   const [items, setItems] = useState(new Map<string,Item>())
   const records = useRef(new Map<string, Map<string,Entry>>())
   const [ready, setReady] = useState(false)
@@ -57,7 +57,7 @@ export function useStudy({repo, token}: Repo) {
   useEffect(() => {
     if (!ready || !repo || !token) { setStatus('仅本机'); return }
     const worker = new Worker(new URL('./sync.worker.ts', import.meta.url), { type: 'module' })
-    let running = false, dirty = false, first = true, paused = false
+    let running = false, dirty = false, first = true, paused = false, report = false
     let timer = 0, failures = 0, retryAt = 0
     const run = () => {
       timer = 0
@@ -71,6 +71,7 @@ export function useStudy({repo, token}: Repo) {
       first = false
     }
     const schedule = (now = false) => {
+      report = true
       dirty = true
       if (now) {
         paused = false
@@ -88,6 +89,7 @@ export function useStudy({repo, token}: Repo) {
       if (data.error) {
         paused = data.delay < 0
         setStatus(data.error + (paused ? '' : ' · 待重试'))
+        if (!failures || paused) notify(data.error)
         if (!paused) {
           const delay = Math.max(data.delay, Math.min(120000, 3000 * 2 ** failures++))
           retryAt = Date.now() + delay
@@ -96,11 +98,15 @@ export function useStudy({repo, token}: Repo) {
       } else {
         failures = retryAt = 0
         if (dirty) schedule()
-        else setStatus('已同步 ' + new Date().toLocaleTimeString('zh-CN'))
+        else {
+          setStatus('已同步 ' + new Date().toLocaleTimeString('zh-CN'))
+          if (report) notify('学习记录已同步')
+          report = false
+        }
       }
     }
     worker.onerror = () => { running = false; paused = true; setStatus('同步进程异常，请刷新重试') }
-    const online = () => schedule(true)
+    const online = () => { if (!paused && !running) { clearTimeout(timer); run() } }
     const visible = () => { if (!document.hidden && !paused) online() }
     const periodic = window.setInterval(() => { if (!document.hidden && !paused && !running && !timer) run() }, 120000)
     window.addEventListener('online', online)
@@ -114,7 +120,7 @@ export function useStudy({repo, token}: Repo) {
       window.removeEventListener('online', online)
       document.removeEventListener('visibilitychange', visible)
     }
-  }, [ready, repo, token, apply])
+  }, [ready, repo, token, apply, notify])
 
   const persist = useCallback(async (batch: Entry[]) => {
     for (const row of batch) if (newer(row, pending.current.get(key(row)))) pending.current.set(key(row), row)

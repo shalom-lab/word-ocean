@@ -32,7 +32,10 @@ nav { margin-left:32px; gap:8px }
 nav button { color:var(--muted); padding:0 20px; font-weight:600; border-radius:10px; position:relative }
 nav button[aria-current],.chips button[aria-pressed=true],.results button[aria-current=true] { color:var(--sea); background:var(--aqua) }
 sup { background:var(--sea); color:white; font:12px/18px "Segoe UI",sans-serif; padding:0 5px; border-radius:16px; top:0 }
-.sync { margin-left:auto; max-width:28%; padding:0 14px; gap:8px; border:1px solid var(--line); border-radius:24px; background:var(--mist) }
+.tools { margin-left:auto; display:flex; align-items:center; gap:4px; max-width:30% }
+.tool,.modal-body .heading button { width:44px; height:44px; flex:none; display:inline-flex; align-items:center; justify-content:center; color:var(--muted); border-radius:8px }
+.tool:hover,.modal-body .heading button:hover { background:var(--aqua); color:var(--sea) }
+.sync { padding:0 12px; gap:8px; border:1px solid var(--line); border-radius:10px; background:var(--mist) }
 .sounds button,.actions button:not(.primary),.flash button:not(.primary),.alert button,.results>button:not(.wordrow) { border-radius:10px; padding-inline:12px }
 .sounds button,.actions button:not(.primary) { background:var(--mist); border:1px solid var(--line) }
 .sync span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
@@ -118,7 +121,23 @@ article { width:57% }
 .settings .import { margin:0; position:relative }
 .import:focus-within { outline:3px solid #319b92; outline-offset:2px }
 .import input { opacity:0; position:absolute; inset:0; height:100%; cursor:pointer }
-.notice { position:sticky; top:8px; padding:8px 12px; background:var(--aqua); border-radius:8px; z-index:1 }
+.toast:not(:empty) { position:fixed; bottom:calc(84px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); width:max-content; max-width:90vw; padding:10px 16px; color:white; background:var(--ink); border-radius:8px; font-size:14px; pointer-events:none; z-index:20 }
+dialog { margin:auto; width:min(420px,calc(100vw - 32px)); max-height:85dvh; padding:0; border:0; border-radius:12px; color:var(--ink); background:white; box-shadow:0 12px 48px #12364a24 }
+dialog::backdrop { background:#0d293d66 }
+.modal-body { padding:16px 20px 20px }
+.modal-body .heading { margin-bottom:12px }
+.modal-body h2 { font-size:18px }
+.modal-body p { color:var(--muted); line-height:1.8 }
+.modal-body form { gap:8px; flex-wrap:wrap }
+.modal-body form input { flex:1 1 110px }
+.modal-body form button { font-size:14px; padding:8px 12px }
+.book-list { overflow:auto; max-height:42dvh; margin-top:12px }
+.book-list button { display:flex; justify-content:space-between; width:100%; text-align:left; padding:8px 12px; margin-bottom:4px; color:var(--ink); border-radius:8px }
+.book-list button[aria-pressed=true] { background:var(--aqua); color:var(--sea); font-weight:600 }
+.modal-actions,.share-links { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:16px }
+.modal-actions button,.share-links>* { padding:8px 16px; min-height:44px; border-radius:8px }
+.share-links { justify-content:flex-start; flex-wrap:wrap; margin-bottom:8px }
+.share-links>* { color:var(--sea); background:var(--aqua) }
 .ai p,.flash p { white-space:pre-wrap; line-height:1.85; margin:12px 0 }
 .flash,.empty { text-align:center; padding:48px 0; color:var(--muted) }
 .flash h1 { color:var(--ink); margin-top:40px }
@@ -145,15 +164,16 @@ article { width:57% }
   nav button { flex:1; flex-direction:column; gap:2px; font-size:12px; padding:4px; min-height:56px }
   nav button[aria-current] { background:white }
   sup { position:absolute; top:0; left:55% }
-  .sync { max-width:36%; font-size:12px; padding-inline:10px; gap:6px }
+  .tools { max-width:48%; gap:0 }
+  .sync { font-size:12px; padding-inline:10px; gap:6px }
   .workspace { flex-direction:column; position:relative }
   aside { width:100%; border:0; flex:none }
-  .results,.desktop-only { display:none }
+  .results { display:none }
   .searching .results { display:block; position:absolute; inset:64px 0 0; z-index:2; background:white }
   .searchbar { padding:8px 16px }
   .reading { display:block; min-height:0; overflow:auto }
   article,.relations { width:100%; padding:24px; border:0; overflow:visible }
-  article:has(.tabs button:first-child[aria-pressed=true]) .phrases { display:none }
+  .relations .chips { margin-top:0 }
   .ratings button,.chips button { min-height:44px }
 }
 @media (max-width:639px) {
@@ -163,7 +183,10 @@ article { width:57% }
   .tabs button { font-size:14px }
   .sounds { gap:8px }
   .sounds button { padding-inline:8px }
-  .tabs + :not(.phrases) { margin-top:16px }
+  .tabs + * { margin-top:16px }
+  .bar { padding-inline:12px; gap:8px }
+  .tools:has(a) .sync { width:44px; flex:none }
+  .tools:has(a) .sync span { display:none }
   .definition { font-size:17px; margin:12px 0 20px }
   .chips button { padding:4px 10px }
   .brand { font-size:19px; gap:4px }

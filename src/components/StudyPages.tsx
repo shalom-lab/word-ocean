@@ -5,6 +5,7 @@ import { configKeys, loadConfig, type Config, type Study } from '../useStudy'
 import { remember } from '../utils/preferences'
 import { validRepo } from '../github'
 import { Ratings, speak } from './WordAssociator'
+import { Modal } from './Feedback'
 
 type Props = { study: Study; explore: () => void }
 export function Library({study, choose, explore}: Props & {choose: (card: Card) => void}) {
@@ -54,16 +55,17 @@ export function Review({study, due, explore}: Props & {due: Item[]}) {
 
 interface SettingsProps {
   children: React.ReactNode
+  notify: (message: string) => void
   study: Study; config: Config; setConfig: (config: Config) => void
   auto: boolean; setAuto: (on: boolean) => void
 }
-export function Preferences({ study, config, setConfig, auto, setAuto, children }: SettingsProps) {
+export function Preferences({ study, config, setConfig, auto, setAuto, children, notify }: SettingsProps) {
   const [repo, setRepo] = useState(config.repo || 'shalom-lab/word-ocean')
   const [token, setToken] = useState('')
   const [aiKey, setKey] = useState('')
   const [url, setUrl] = useState(config.url)
   const [model, setModel] = useState(config.model)
-  const [message, setMessage] = useState('')
+  const [action, ask] = useState<{label: string; detail: string; accept: () => void}>()
   function update(patch: Partial<Config>) {
     try {
       // Never leave an old credential paired with a newly saved destination.
@@ -77,15 +79,16 @@ export function Preferences({ study, config, setConfig, auto, setAuto, children 
       }
       if (patch[secret]) localStorage.setItem(configKeys[secret], patch[secret])
       setConfig(loadConfig())
-      setMessage('已更新本机设置')
-    } catch { setConfig(loadConfig()); setMessage('设置保存失败，请检查浏览器存储权限') }
+      notify('已更新本机设置')
+    } catch { setConfig(loadConfig()); notify('设置保存失败，请检查浏览器存储权限') }
   }
   function connect() {
-    if (!validRepo(repo.trim()) || !(token.trim() || config.token)) return setMessage('请填写 owner/name 和 Token')
-    if (!confirm('同步会将本机全部学习记录、笔记和 AI 结果写入 ' + repo.trim() +
-      '，并合并该仓库的记录。公开仓库的历史对所有人可见，取消收藏或断开同步不会清除历史。确认继续？')) return
-    update({repo:repo.trim(), token:token.trim() || config.token})
-    setToken('')
+    if (!validRepo(repo.trim()) || !(token.trim() || config.token)) return notify('请填写仓库名和 Token')
+    ask({label:'开启同步', detail:'本机全部学习记录、笔记和 AI 内容会与 ' + repo.trim() +
+      ' 合并。公开仓库的提交历史对所有人可见，断开同步不会清除历史。', accept: () => {
+      update({repo:repo.trim(), token:token.trim() || config.token})
+      setToken('')
+    }})
   }
   function saveAI() {
     try {
@@ -93,10 +96,10 @@ export function Preferences({ study, config, setConfig, auto, setAuto, children 
       if (api.protocol !== 'https:' || api.username || api.password || api.search || api.hash) throw new Error()
       if (!model.trim() || !(aiKey.trim() || config.aiKey)) throw new Error()
       if (config.url && api.origin !== new URL(config.url).origin && !aiKey.trim())
-        return setMessage('服务地址变更，请重新输入对应密钥')
+        return notify('服务地址变更，请重新输入对应密钥')
       update({url:api.href, model:model.trim(), aiKey:aiKey.trim() || config.aiKey})
       setKey('')
-    } catch { setMessage('请填写 HTTPS 接口地址、模型和密钥') }
+    } catch { notify('请填写 HTTPS 接口地址、模型和密钥') }
   }
   return <div className="sheet settings">
     <h2>我的学习</h2>
@@ -106,7 +109,13 @@ export function Preferences({ study, config, setConfig, auto, setAuto, children 
       <input type="checkbox" role="switch" checked={auto} onChange={e => {setAuto(e.target.checked);remember('ocean-speech',e.target.checked?'on':'off')}}/>
     </label>
     {children}
-    {message && <button className="notice" onClick={() => setMessage('')}><span role="status">{message}</span> ×</button>}
+    {action && <Modal title={action.label} close={() => ask(undefined)}>
+      <p>{action.detail}</p>
+      <div className="modal-actions">
+        <button onClick={() => ask(undefined)}>取消</button>
+        <button className="primary" onClick={() => { ask(undefined); action.accept() }}>确认{action.label}</button>
+      </div>
+    </Modal>}
     <section>
       <h3>GitHub 同步 · {config.token ? '已保存' : '未设置'}</h3>
       <p>当前状态 {study.status}</p>
@@ -116,7 +125,8 @@ export function Preferences({ study, config, setConfig, auto, setAuto, children 
       <label>GitHub Token<input type="password" autoComplete="off" placeholder={config.token ? '已保存，留空沿用' : '未设置'} value={token} onChange={e => setToken(e.target.value)}/></label>
       <div className="actions"><button className="primary" onClick={connect}>保存并同步</button>
         {config.token && <><button onClick={study.retry}>立即同步</button>
-          <button onClick={() => {if (confirm('断开同步并清除本机 GitHub 配置？学习记录会保留。')) {update({repo:'',token:''});setToken('');setRepo('')}}}>断开同步</button></>}</div>
+          <button onClick={() => ask({label:'断开同步', detail:'清除本机 GitHub 配置，保留本机和仓库中的学习记录。',
+            accept: () => {update({repo:'',token:''});setToken('');setRepo('')}})}>断开同步</button></>}</div>
     </section>
     <section>
       <h3>AI 学习助手 · {config.aiKey ? '已保存' : '未设置'}</h3>
@@ -125,9 +135,9 @@ export function Preferences({ study, config, setConfig, auto, setAuto, children 
       <label>模型<input placeholder="模型名称" value={model} onChange={e => setModel(e.target.value)}/></label>
       <label>API Key<input type="password" autoComplete="off" placeholder={config.aiKey ? '已保存，留空沿用' : '未设置'} value={aiKey} onChange={e => setKey(e.target.value)}/></label>
       <div className="actions"><button className="primary" onClick={saveAI}>保存 AI 配置</button>
-        {config.aiKey && <button onClick={() => {if (confirm('清除本机 AI 配置？已有生成记录会保留。')) {
+        {config.aiKey && <button onClick={() => ask({label:'清除 AI 配置', detail:'移除本机密钥和模型设置，保留已生成的内容。', accept: () => {
           update({aiKey:'',url:'',model:''});setKey('');setUrl('');setModel('')
-        }}}>清除 AI 配置</button>}</div>
+        }})}>清除 AI 配置</button>}</div>
     </section>
     <section>
       <h3>数据备份</h3><p>备份包含学习数据，不含密钥。导入将与当前记录合并，已开启同步时也会上传至 GitHub。</p>
@@ -143,9 +153,9 @@ export function Preferences({ study, config, setConfig, auto, setAuto, children 
         if (!file) return
         try {
           const rows = unpack(await file.text())
-          if (confirm('合并 ' + rows.length + ' 条记录？' + (config.token ? '合并后会同步至 GitHub。':'')))
-            setMessage(await study.persist(rows) ? '已合并备份' : '保存失败')
-        } catch {setMessage('备份格式不正确，未导入')}
+          ask({label:'合并备份',detail:'将合并 ' + rows.length + ' 条记录。' + (config.token ? '合并后会同步至 GitHub。':''),
+            accept: async () => notify(await study.persist(rows) ? '已合并备份' : '保存失败')})
+        } catch {notify('备份格式不正确，未导入')}
       }}/></label></div>
       <a href="https://github.com/shalom-lab/word-ocean" rel="noreferrer" target="_blank">查看 GitHub 项目</a>
     </section>

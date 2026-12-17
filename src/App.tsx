@@ -8,6 +8,7 @@ import type { WordData } from './types'
 import WordAssociator, { speak } from './components/WordAssociator'
 import { Library, Review, Preferences } from './components/StudyPages'
 import { useInstall } from './components/PWAInstallPrompt'
+import { SiteLinks, useToasts } from './components/Feedback'
 
 const pages = ['探索', '单词本', '复习', '我的']
 const icons = [Compass, BookMarked, Layers, Settings]
@@ -16,7 +17,8 @@ export default function App() {
   const [config, setConfig] = useState(loadConfig)
   const [revision, setRevision] = useState(0)
   const install = useInstall()
-  const study = useStudy(config)
+  const {notify, toast} = useToasts()
+  const study = useStudy(config, notify)
   const [page, setPage] = useState(0)
   const [source, setSource] = useState(() => {
     const saved = Number(preference('ocean-source') ?? 3)
@@ -29,7 +31,6 @@ export default function App() {
   const [tick, setTick] = useState(Date.now)
   const [attempt, setAttempt] = useState(0)
   const [generating, setGenerating] = useState('')
-  const [message, setMessage] = useState('')
   const index = useMemo(() => new Map(dict.map(w => [normalize(w.word), w])), [dict])
 
   useEffect(() => {
@@ -84,7 +85,6 @@ export default function App() {
   async function generate(card: Card, mode: string, related: string[]) {
     if (generating) return
     setGenerating(card.word)
-    setMessage('')
     const ctrl = new AbortController()
     const expiry = setTimeout(() => ctrl.abort(), 60000)
     try {
@@ -98,8 +98,9 @@ export default function App() {
       if (!response.ok) throw new Error()
       const text = (await response.json()).choices?.[0]?.message?.content
       if (typeof text !== 'string' || !text.trim()) throw new Error()
-      await study.change(card, {kind:'ai', value: mode + ' · ' + config.model + '\n' + text.trim()})
-    } catch { setMessage(card.word + ' 生成失败，请检查网络、跨域权限、模型与密钥。') }
+      const saved = await study.change(card, {kind:'ai', value: mode + ' · ' + config.model + '\n' + text.trim()})
+      if (saved) notify('已保存 ' + card.word + ' 的' + mode)
+    } catch { notify(card.word + ' 生成失败，请检查网络和 AI 设置') }
     finally { clearTimeout(expiry); setGenerating('') }
   }
 
@@ -118,12 +119,15 @@ export default function App() {
           <Icon size={19}/>{label}{i === 2 && !!due.length && <sup>{due.length}</sup>}
         </button>
       })}</nav>
-      <button className="sync" onClick={() => setPage(3)} aria-label={study.status + '，查看同步设置'}>
-        <Cloud size={17}/><span>{study.status}</span>
-      </button>
+      <div className="tools">
+        <button className="sync" onClick={() => setPage(3)} aria-label={study.status + '，查看同步设置'}>
+          <Cloud size={17}/><span>{study.status}</span>
+        </button>
+        <SiteLinks repo={config.repo} notify={notify}/>
+      </div>
     </div></header>
     {study.issue && <div className="alert" role="alert">{study.issue}<button onClick={study.retry}>重试</button></div>}
-    {message && <div className="alert" role="alert">{message}<button onClick={() => setMessage('')}>关闭</button></div>}
+    {toast}
     <main key={page}>
       {page === 0 && <>
         {error && <div className="alert">词库暂不可用，已保存的单词仍能复习。<button onClick={() => setAttempt(n => n+1)}>重试</button></div>}
@@ -132,7 +136,7 @@ export default function App() {
       </>}
       {page === 1 && <Library study={study} choose={choose} explore={() => setPage(0)}/>}
       {page === 2 && <Review due={due} study={study} explore={() => setPage(0)}/>}
-      {page === 3 && <Preferences key={revision} {...{study, config, setConfig, auto, setAuto}}>{install}</Preferences>}
+      {page === 3 && <Preferences key={revision} {...{study, config, setConfig, auto, setAuto, notify}}>{install}</Preferences>}
     </main>
   </div>
 }
